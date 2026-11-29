@@ -1,0 +1,16 @@
+/* Visual polish for mahasiswa module */
+body { -webkit-font-smoothing: antialiased; }
+.mhs-card { border-radius: 1rem; box-shadow: 0 4px 14px rgba(15,41,66,0.06); border: 1px solid #eef2f7; }
+.mhs-badge { border-radius: 9999px; font-weight: 600; letter-spacing: 0.02em; }
+.mhs-btn { border-radius: 0.75rem; transition: all .15s ease; }
+.mhs-btn:hover { transform: translateY(-1px); }
+.mhs-nav { box-shadow: 0 1px 8px rgba(15,41,66,0.04); }
+.stat-number { font-variant-numeric: tabular-nums; }
+/* Desktop spacing */
+@media (min-width: 768px) {
+  .mhs-container { padding-left: 2rem; padding-right: 2rem; }
+}
+/* Mobile bottom nav safe area */
+@media (max-width: 767px) {
+  .mhs-bottom-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}

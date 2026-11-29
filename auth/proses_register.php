@@ -1,67 +1,101 @@
 <?php
-session_start();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once __DIR__ . '/../config/koneksi.php';
 
-// Memastikan koneksi database tersedia
+// Mendukung nama variabel koneksi $conn atau $koneksi
 $db = $conn ?? $koneksi ?? null;
 
+// Periksa koneksi database
 if (!$db) {
-    die("Koneksi database tidak ditemukan. Periksa config/koneksi.php");
+    die("Koneksi database tidak ditemukan.");
 }
 
-// Pastikan data dikirim melalui form POST
+// Pastikan proses berasal dari form POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: ../index.php");
     exit;
 }
 
-// Mengambil data dari form
-$nama = trim($_POST['nama'] ?? '');
+// Ambil data dari form
+$nama = trim($_POST['nama'] ?? $_POST['nama_lengkap'] ?? '');
 $nim = trim($_POST['nim'] ?? '');
 $email = trim($_POST['email'] ?? '');
 $password = $_POST['password'] ?? '';
+$password_confirmation = $_POST['password_confirmation'] ?? '';
 
-// Validasi input
-if ($nama === '' || $nim === '' || $email === '' || $password === '') {
-    die("Semua kolom wajib diisi.");
+// Validasi input wajib
+if (
+    $nama === '' ||
+    $nim === '' ||
+    $email === '' ||
+    $password === ''
+) {
+    header("Location: ../register.php?status=register_kosong");
+    exit;
 }
 
+// Validasi konfirmasi kata sandi (jika dikirim)
+if ($password_confirmation !== '' && $password !== $password_confirmation) {
+    header("Location: ../register.php?status=password_tidak_cocok");
+    exit;
+}
+
+// Validasi email
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    die("Format email tidak valid.");
+    header("Location: ../register.php?status=email_tidak_valid");
+    exit;
 }
 
+// Validasi panjang password
 if (strlen($password) < 8) {
-    die("Password minimal 8 karakter.");
+    header("Location: ../register.php?status=password_pendek");
+    exit;
 }
 
-// Memeriksa apakah NIM atau email sudah digunakan
-$cek = $db->prepare(
-    "SELECT id FROM users WHERE nim = ? OR email = ?"
-);
+// Periksa apakah NIM atau email sudah digunakan
+$sql = "SELECT id
+        FROM users
+        WHERE nim = ? OR email = ?
+        LIMIT 1";
 
-$cek->bind_param("ss", $nim, $email);
-$cek->execute();
+$stmt = $db->prepare($sql);
 
-$hasil = $cek->get_result();
-
-if ($hasil->num_rows > 0) {
-    die("NIM atau email sudah terdaftar.");
+if (!$stmt) {
+    die("Terjadi kesalahan pada proses registrasi.");
 }
 
-$cek->close();
+$stmt->bind_param("ss", $nim, $email);
+$stmt->execute();
 
-// Mengamankan password
+$result = $stmt->get_result();
+$akun_ada = $result->num_rows > 0;
+
+$stmt->close();
+
+if ($akun_ada) {
+    header("Location: ../register.php?status=akun_sudah_ada");
+    exit;
+}
+
+// Enkripsi password
 $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
-// Pendaftaran selalu menggunakan role mahasiswa
+// Role registrasi ditetapkan sebagai mahasiswa
 $role = 'mahasiswa';
 
-// Menyimpan data pengguna
-$stmt = $db->prepare(
-    "INSERT INTO users (nim, nama, email, password, role)
-     VALUES (?, ?, ?, ?, ?)"
-);
+// Simpan akun ke database
+$sql = "INSERT INTO users (nim, nama, email, password, role)
+        VALUES (?, ?, ?, ?, ?)";
+
+$stmt = $db->prepare($sql);
+
+if (!$stmt) {
+    die("Terjadi kesalahan pada proses registrasi.");
+}
 
 $stmt->bind_param(
     "sssss",
@@ -73,12 +107,13 @@ $stmt->bind_param(
 );
 
 if ($stmt->execute()) {
+    $stmt->close();
+
     header("Location: ../index.php?status=register_success");
     exit;
-} else {
-    die("Registrasi gagal: " . $stmt->error);
 }
 
 $stmt->close();
-$db->close();
-?>
+
+header("Location: ../register.php?status=register_gagal");
+exit;

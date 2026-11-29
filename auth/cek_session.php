@@ -5,34 +5,62 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 /**
+ * Menentukan base path relatif menuju root aplikasi berdasarkan lokasi file pemanggil.
+ */
+function get_app_base_path(): string
+{
+    $script_dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+    $parts = explode('/', trim($script_dir, '/'));
+    $last_folder = end($parts);
+
+    if (in_array($last_folder, ['admin', 'mahasiswa', 'auth'], true)) {
+        return '../';
+    }
+
+    return './';
+}
+
+/**
  * Memeriksa status login dan hak akses pengguna.
  *
  * Contoh:
- * cek_session();          // Semua pengguna yang login
- * cek_session('admin');   // Khusus admin
- * cek_session('mahasiswa'); // Khusus mahasiswa
+ * cek_session();             // Semua pengguna yang login
+ * cek_session('admin');      // Khusus admin
+ * cek_session('mahasiswa');  // Khusus mahasiswa
  */
-function cek_session($role_diizinkan = null)
+function cek_session($role_diizinkan = null): void
 {
-    // Memeriksa apakah pengguna sudah login
-    if (!isset($_SESSION['user_id'])) {
-        header("Location: ../index.php?error=belum_login");
+    $base = get_app_base_path();
+
+    // Periksa apakah pengguna sudah login
+    if (empty($_SESSION['user_id'])) {
+        header("Location: {$base}index.php?status=belum_login");
         exit;
     }
 
-    // Memeriksa hak akses berdasarkan role
+    $role_sekarang = strtolower(trim((string) ($_SESSION['role'] ?? '')));
+
+    // Jika role tertentu diperlukan
     if ($role_diizinkan !== null) {
-        $roles = (array) $role_diizinkan;
+        $role_target = strtolower(trim((string) $role_diizinkan));
 
-        if (!in_array($_SESSION['role'], $roles, true)) {
-            if ($_SESSION['role'] === 'admin') {
-                header("Location: ../admin/dashboard.php");
+        if ($role_sekarang !== $role_target) {
+            if ($role_sekarang === 'admin') {
+                header("Location: {$base}admin/dashboard.php");
+            } elseif ($role_sekarang === 'mahasiswa') {
+                header("Location: {$base}mahasiswa/dashboard.php");
             } else {
-                header("Location: ../mahasiswa/dashboard.php");
+                header("Location: {$base}index.php?status=role_tidak_valid");
             }
-
             exit;
         }
     }
 }
-?>
+
+/**
+ * Alias untuk kompatibilitas dengan halaman admin.
+ */
+function wajib_role($role): void
+{
+    cek_session($role);
+}

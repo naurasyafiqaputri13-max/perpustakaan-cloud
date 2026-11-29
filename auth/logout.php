@@ -1,10 +1,13 @@
 <?php
-session_start();
 
-// Menghapus seluruh data session
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// Kosongkan seluruh data session
 $_SESSION = [];
 
-// Menghapus cookie session jika digunakan
+// Hapus cookie session jika cookie digunakan
 if (ini_get("session.use_cookies")) {
     $params = session_get_cookie_params();
 
@@ -19,10 +22,9 @@ if (ini_get("session.use_cookies")) {
     );
 }
 
-// Mengakhiri session
+// Hancurkan session
 session_destroy();
 
 // Kembali ke halaman utama
 header("Location: ../index.php?status=logout_success");
 exit;
-?>
